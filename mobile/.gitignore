@@ -1,0 +1,54 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# Dependencias
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Carpetas nativas generadas por `expo prebuild` (workflow managed)
+/ios
+/android
+
+# Native — credenciales y artefactos que nunca deben llegar al repo
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+
+# Metro
+.metro-health-check*
+
+# Debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Variables de entorno locales (.env.example sí se versiona)
+.env*.local
+
+# TypeScript
+*.tsbuildinfo
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores (.vscode/ no se ignora: contiene configs compartidas del proyecto)
+.idea/
+*.swp
+*.swo
+*~
+
+# Claude Code: overrides personales
+.claude/settings.local.json
+
+# Lockfiles (no se versionan en este proyecto)
+/package-lock.json

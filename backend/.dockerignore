@@ -1,0 +1,34 @@
+node_modules
+npm-debug.log*
+.npm
+.nyc_output
+coverage
+
+# Variables locales — NUNCA empacar secretos en la imagen
+.env
+.env.*
+!.env.example
+
+# Git / editor
+.git
+.gitignore
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+
+# Tooling / docs que no van en la imagen
+tests
+docker
+docker-compose*.yml
+README.md
+.nvmrc
+
+# Salida de builds
+dist
+build
+*.log
+
+Dockerfile
+.dockerignore

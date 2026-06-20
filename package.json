@@ -1,0 +1,23 @@
+{
+  "name": "reportar-robos-gt",
+  "version": "0.1.0",
+  "description": "Monorepo de la app de reportes de delitos en tiempo real para Guatemala",
+  "private": true,
+  "scripts": {
+    "dev": "npm run db:up && concurrently --kill-others --names api,app --prefix-colors green,magenta \"npm:dev:api\" \"npm:dev:app\"",
+    "dev:api": "npm --prefix backend run dev",
+    "dev:app": "npm --prefix mobile start",
+    "db:up": "docker compose -f backend/docker-compose.yml up -d postgres",
+    "db:down": "docker compose -f backend/docker-compose.yml stop postgres",
+    "db:logs": "docker compose -f backend/docker-compose.yml logs -f postgres",
+    "fullstack:up": "docker compose -f backend/docker-compose.yml --profile fullstack up -d --build",
+    "fullstack:down": "docker compose -f backend/docker-compose.yml --profile fullstack down",
+    "stop": "docker compose -f backend/docker-compose.yml --profile fullstack down",
+    "test": "npm --prefix backend test",
+    "typecheck": "npm --prefix mobile run typecheck",
+    "install:all": "npm install && npm --prefix backend install && npm --prefix mobile install"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

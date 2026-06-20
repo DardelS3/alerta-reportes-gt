@@ -1,0 +1,30 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno (.env.example se versiona en cada subproyecto)
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.idea/
+*.swp
+*.swo
+*~
+
+# Claude Code: overrides personales (los settings compartidos sí se versionan)
+.claude/settings.local.json
+
+# Build artifacts globales
+*.tsbuildinfo
+
+# Lockfiles (no se versionan en este proyecto)
+/package-lock.json

@@ -1,0 +1,48 @@
+# Dependencias
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Variables de entorno (.env.example sí se versiona)
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+
+# Cobertura de pruebas
+coverage/
+.nyc_output/
+
+# Build
+dist/
+build/
+
+# Temporales
+*.tmp
+.cache/
+
+# Volúmenes locales de Postgres si alguien hace bind mount fuera del named volume
+docker/data/
+pgdata/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Claude Code: overrides personales
+.claude/settings.local.json
+
+# Lockfiles (no se versionan en este proyecto)
+/package-lock.json

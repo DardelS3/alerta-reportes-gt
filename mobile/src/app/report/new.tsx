@@ -18,6 +18,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { api, ApiError } from '../../lib/api';
 import { CrimeBadge } from '../../components/CrimeBadge';
 import { getDeviceId } from '../../lib/device-id';
+import { addMyReport } from '../../lib/my-reports';
 import {
   CRIME_TYPE_COLORS,
   CRIME_TYPE_ICONS,
@@ -77,7 +78,7 @@ export default function NewReportScreen() {
       });
       const deviceUUID = await getDeviceId();
 
-      await api.create({
+      const { reportId } = await api.create({
         crimeType,
         title: trimmedTitle,
         description: trimmedDesc,
@@ -85,6 +86,14 @@ export default function NewReportScreen() {
         longitude: loc.coords.longitude,
         gpsAccuracy: loc.coords.accuracy ?? undefined,
         deviceUUID,
+      });
+
+      // Tracking local para "Mis reportes" en el drawer.
+      await addMyReport({
+        id: reportId,
+        crimeType,
+        title: trimmedTitle,
+        createdAt: new Date().toISOString(),
       });
 
       router.back();

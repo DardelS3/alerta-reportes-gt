@@ -2,16 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { DrawerActions, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { api, ApiError } from '../lib/api';
-import { getSocket } from '../lib/socket';
-import { useOnboarding } from '../lib/onboarding';
-import { MapTour, MAP_UI } from '../components/MapTour';
-import { NewReportAlert } from '../components/NewReportAlert';
-import { ReportMarker } from '../components/ReportMarker';
-import { type NearbyReport } from '../types';
+import { api, ApiError } from '../../lib/api';
+import { getSocket } from '../../lib/socket';
+import { useOnboarding } from '../../lib/onboarding';
+import { getActiveTypes, toggleType } from '../../lib/map-filters';
+import { MapFilterChips } from '../../components/MapFilterChips';
+import { MapTour, MAP_UI } from '../../components/MapTour';
+import { NewReportAlert } from '../../components/NewReportAlert';
+import { ReportMarker } from '../../components/ReportMarker';
+import { type CrimeType, type NearbyReport } from '../../types';
 
 const GUATEMALA_CITY: Region = {
   latitude: 14.6349,
@@ -29,6 +33,8 @@ function regionToRadiusMeters(r: Region): number {
 
 export default function MapScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { tourSeen, completeTour } = useOnboarding();
   const mapRef = useRef<MapView>(null);
   // Última región visible — usada para refetch on focus sin re-renderizar el MapView.
@@ -37,10 +43,16 @@ export default function MapScreen() {
   const [showUserLocation, setShowUserLocation] = useState(false);
   // Reporte recién llegado por socket, para la alerta in-app.
   const [alertReport, setAlertReport] = useState<NearbyReport | null>(null);
+  // Filtros activos por tipo de delito. null mientras se carga la persistencia
+  // — usamos null para evitar un flash de "todos visibles" antes del hydrate.
+  const [activeTypes, setActiveTypes] = useState<Set<CrimeType> | null>(null);
   // Espejo de `reports` para consultar desde handlers del socket sin
   // meter lógica con efectos secundarios dentro de updaters de estado.
   const reportsRef = useRef<NearbyReport[]>([]);
   reportsRef.current = reports;
+  // Espejo de filtros para el handler del socket (que se setea una vez al montar).
+  const activeTypesRef = useRef<Set<CrimeType> | null>(null);
+  activeTypesRef.current = activeTypes;
 
   async function loadNearby(r: Region) {
     lastRegion.current = r;
@@ -68,6 +80,16 @@ export default function MapScreen() {
       loadNearby(lastRegion.current);
     }, [])
   );
+
+  function openDrawer() {
+    navigation.dispatch(DrawerActions.openDrawer());
+  }
+
+  async function handleToggleType(t: CrimeType) {
+    const next = await toggleType(t);
+    // Devolvemos una copia nueva para forzar re-render — Set mutado no dispara.
+    setActiveTypes(new Set(next));
+  }
 
   function resetNorth() {
     // heading=0 apunta al norte; pitch=0 elimina la inclinación 3D.
@@ -117,6 +139,10 @@ export default function MapScreen() {
     const onReportCreated = (report: NearbyReport) => {
       // Solo alertamos si es genuinamente nuevo (no un duplicado).
       if (reportsRef.current.some((r) => r.id === report.id)) return;
+      // Si el tipo está filtrado, ignoramos el reporte completo (ni pin ni banner).
+      // null = aún cargando filtros → dejamos pasar para no perder el reporte.
+      const filters = activeTypesRef.current;
+      if (filters && !filters.has(report.crimeType)) return;
       setReports((prev) =>
         prev.some((r) => r.id === report.id) ? prev : [report, ...prev]
       );
@@ -132,6 +158,11 @@ export default function MapScreen() {
       socket.off('report:created', onReportCreated);
       socket.disconnect();
     };
+  }, []);
+
+  // Hydrate de filtros desde SecureStore al montar.
+  useEffect(() => {
+    getActiveTypes().then((set) => setActiveTypes(new Set(set)));
   }, []);
 
   useEffect(() => {
@@ -167,78 +198,125 @@ export default function MapScreen() {
   }, []);
 
   return (
-    <>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={styles.container}>
-        <MapView
-          ref={mapRef}
-          style={StyleSheet.absoluteFill}
-          provider={PROVIDER_GOOGLE}
-          initialRegion={GUATEMALA_CITY}
-          showsUserLocation={showUserLocation}
-          onRegionChangeComplete={loadNearby}
-        >
-          {reports.map((r) => (
+    <View style={styles.container}>
+      <MapView
+        ref={mapRef}
+        style={StyleSheet.absoluteFill}
+        provider={PROVIDER_GOOGLE}
+        initialRegion={GUATEMALA_CITY}
+        showsUserLocation={showUserLocation}
+        onRegionChangeComplete={loadNearby}
+      >
+        {reports
+          .filter((r) => !activeTypes || activeTypes.has(r.crimeType))
+          .map((r) => (
             <ReportMarker
               key={r.id}
               report={r}
               onPress={() => router.push(`/report/${r.id}`)}
             />
           ))}
-        </MapView>
+      </MapView>
 
-        <View style={styles.mapControls} pointerEvents="box-none">
-          <Pressable
-            style={({ pressed }) => [
-              styles.controlButton,
-              pressed && styles.controlButtonPressed,
-            ]}
-            onPress={resetNorth}
-            accessibilityLabel="Reestablecer norte"
-          >
-            <MaterialCommunityIcons name="compass" size={22} color="#374151" />
-          </Pressable>
-          <Pressable
-            style={({ pressed }) => [
-              styles.controlButton,
-              pressed && styles.controlButtonPressed,
-            ]}
-            onPress={centerOnUser}
-            accessibilityLabel="Centrar en mi ubicación"
-          >
-            <MaterialCommunityIcons
-              name="crosshairs-gps"
-              size={22}
-              color="#374151"
-            />
-          </Pressable>
-        </View>
+      {/* Hamburger — abre el drawer. Top-left, respeta la safe area. */}
+      <Pressable
+        style={({ pressed }) => [
+          styles.menuButton,
+          { top: insets.top + 12 },
+          pressed && styles.controlButtonPressed,
+        ]}
+        onPress={openDrawer}
+        accessibilityLabel="Abrir menú"
+        hitSlop={8}
+      >
+        <MaterialCommunityIcons name="menu" size={24} color="#374151" />
+      </Pressable>
 
-        <Pressable
-          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-          onPress={() => router.push('/report/new')}
-          accessibilityLabel="Crear nuevo reporte"
+      {/* Filtros por tipo de delito, a la derecha del hamburger. */}
+      {activeTypes && (
+        <View
+          style={[styles.filtersBar, { top: insets.top + 18 }]}
+          pointerEvents="box-none"
         >
-          <Text style={styles.fabIcon}>+</Text>
+          <MapFilterChips active={activeTypes} onToggle={handleToggleType} />
+        </View>
+      )}
+
+      <View style={styles.mapControls} pointerEvents="box-none">
+        <Pressable
+          style={({ pressed }) => [
+            styles.controlButton,
+            pressed && styles.controlButtonPressed,
+          ]}
+          onPress={resetNorth}
+          accessibilityLabel="Reestablecer norte"
+        >
+          <MaterialCommunityIcons name="compass" size={22} color="#374151" />
         </Pressable>
-
-        {/* Recorrido inicial: solo la primera vez que se llega al mapa. */}
-        {tourSeen === false && <MapTour onDone={completeTour} />}
-
-        {alertReport && (
-          <NewReportAlert
-            report={alertReport}
-            onPress={() => router.push(`/report/${alertReport.id}`)}
-            onDismiss={() => setAlertReport(null)}
+        <Pressable
+          style={({ pressed }) => [
+            styles.controlButton,
+            pressed && styles.controlButtonPressed,
+          ]}
+          onPress={centerOnUser}
+          accessibilityLabel="Centrar en mi ubicación"
+        >
+          <MaterialCommunityIcons
+            name="crosshairs-gps"
+            size={22}
+            color="#374151"
           />
-        )}
+        </Pressable>
       </View>
-    </>
+
+      <Pressable
+        style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+        onPress={() => router.push('/report/new')}
+        accessibilityLabel="Crear nuevo reporte"
+      >
+        <Text style={styles.fabIcon}>+</Text>
+      </Pressable>
+
+      {/* Recorrido inicial: solo la primera vez que se llega al mapa. */}
+      {tourSeen === false && <MapTour onDone={completeTour} />}
+
+      {alertReport && (
+        <NewReportAlert
+          report={alertReport}
+          onPress={() => router.push(`/report/${alertReport.id}`)}
+          onDismiss={() => setAlertReport(null)}
+        />
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  // Botón redondo top-left para abrir el drawer. Mismo tamaño/estilo
+  // que los controles del mapa (MAP_UI.controls) para coherencia visual.
+  menuButton: {
+    position: 'absolute',
+    left: 20,
+    width: MAP_UI.controls.buttonSize,
+    height: MAP_UI.controls.buttonSize,
+    borderRadius: MAP_UI.controls.buttonSize / 2,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  // Banda horizontal de chips a la derecha del hamburger.
+  // left = 20 (hamburger left) + 44 (size) + 12 (gap).
+  filtersBar: {
+    position: 'absolute',
+    left: 76,
+    right: 8,
+  },
   // Posiciones compartidas con las réplicas del tour (ver MapTour.MAP_UI).
   mapControls: {
     position: 'absolute',

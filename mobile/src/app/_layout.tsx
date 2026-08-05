@@ -46,7 +46,7 @@ function RootNavigator() {
       </Stack.Protected>
 
       <Stack.Protected guard={onboarded === true}>
-        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(drawer)" options={{ headerShown: false }} />
         <Stack.Screen
           name="report/new"
           options={{ presentation: 'modal', title: 'Nuevo reporte' }}

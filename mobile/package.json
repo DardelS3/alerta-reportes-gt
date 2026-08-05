@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
+    "@react-navigation/drawer": "^7.12.2",
     "expo": "~54.0.35",
     "expo-constants": "~18.0.13",
     "expo-crypto": "~15.0.9",

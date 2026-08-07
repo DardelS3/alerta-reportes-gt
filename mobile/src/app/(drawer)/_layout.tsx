@@ -15,6 +15,7 @@ export default function DrawerLayout() {
       <Drawer.Screen name="index" options={{ title: 'Mapa' }} />
       <Drawer.Screen name="reports" options={{ title: 'Mis reportes' }} />
       <Drawer.Screen name="emergencias" options={{ title: 'Emergencias' }} />
+      <Drawer.Screen name="acerca" options={{ title: 'Acerca de' }} />
     </Drawer>
   );
 }

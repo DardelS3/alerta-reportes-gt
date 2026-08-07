@@ -5,7 +5,9 @@ FROM node:24-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev && npm cache clean --force
+# Sin npm ci: los lockfiles no se versionan en este repo (ver .gitignore),
+# así que en un checkout limpio (CI, clon nuevo) no hay package-lock.json.
+RUN npm install --omit=dev && npm cache clean --force
 
 # ─── Stage 2: runtime ─────────────────────────────────────────────────────────
 FROM node:24-alpine AS runtime

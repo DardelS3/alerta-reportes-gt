@@ -1,0 +1,769 @@
+.app {
+  display: flex;
+  flex-direction: row;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.map-pane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Panel lateral de reportes: drawer sobre el mapa en pantallas angostas,
+   panel fijo que reduce el ancho del mapa en pantallas anchas (ver
+   breakpoint más abajo). position:fixed lo saca del flujo flex en angosto;
+   position:static (en el media query) lo vuelve un ítem flex real en ancho —
+   sin ramificar la lógica de layout en JS. */
+.sidebar {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(85vw, 340px);
+  transform: translateX(-100%);
+  transition: transform 0.25s ease;
+  z-index: 25;
+  background: #fff;
+  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-open {
+  transform: translateX(0);
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  background: rgba(17, 24, 39, 0.4);
+}
+
+@media (min-width: 900px) {
+  .sidebar {
+    position: static;
+    width: 320px;
+    transform: none;
+    transition: width 0.2s ease;
+    box-shadow: none;
+    border-right: 1px solid #e5e7eb;
+  }
+
+  .sidebar:not(.sidebar-open) {
+    width: 0;
+    border-right: none;
+  }
+
+  .sidebar-backdrop {
+    display: none;
+  }
+}
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  border-bottom: 1px solid #e5e7eb;
+  flex-shrink: 0;
+}
+
+.sidebar-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+  white-space: nowrap;
+}
+
+.sidebar-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f3f4f6;
+  font-size: 20px;
+  line-height: 1;
+  color: #374151;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sidebar-empty {
+  padding: 16px;
+  margin: 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.report-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.report-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  border-bottom: 1px solid #f3f4f6;
+  background: #fff;
+  cursor: pointer;
+  text-align: left;
+}
+
+.report-row:hover {
+  background: #f9fafb;
+}
+
+.report-row-active {
+  background: #fef2f2;
+}
+
+.report-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.report-row-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-row-meta {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.report-row-counts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.report-row-count {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.report-row-count-positive {
+  color: #059669;
+}
+
+.report-row-count-negative {
+  color: #dc2626;
+}
+
+/* Header: título + chips, franja translúcida sobre el mapa */
+.app-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.app-header > * {
+  pointer-events: auto;
+}
+
+.app-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.filter-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  flex-shrink: 0;
+}
+
+.chip:hover {
+  filter: brightness(0.97);
+}
+
+.chip-active {
+  border-color: transparent;
+}
+
+/* Pin circular de reporte (marker + toast) */
+.crime-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.crime-pin-hitbox {
+  cursor: pointer;
+}
+
+/* Badge/pill de tipo de delito, usado en el panel de detalle */
+.crime-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Controles flotantes del mapa (recentrar) */
+.map-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 24px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.map-control-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.map-control-button:hover {
+  background: #f3f4f6;
+}
+
+/* Estados de loading/error, superpuestos al mapa */
+.map-overlay-state {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-size: 13px;
+  color: #374151;
+  max-width: min(90vw, 420px);
+}
+
+.map-error-state {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-radius: 12px;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #e5e7eb;
+  border-top-color: #dc2626;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Toast de "nuevo reporte cerca" */
+.new-report-toast {
+  position: absolute;
+  top: 68px;
+  left: 16px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  animation: toast-in 0.25s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(-24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.new-report-toast-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  text-align: left;
+}
+
+.new-report-toast-card:hover {
+  background: #f9fafb;
+}
+
+.new-report-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.new-report-toast-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.new-report-toast-subtitle {
+  font-size: 13px;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.new-report-toast-cta {
+  font-size: 15px;
+  font-weight: 600;
+  color: #dc2626;
+  flex-shrink: 0;
+}
+
+/* Panel de detalle de reporte */
+.report-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(17, 24, 39, 0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+@media (min-width: 640px) {
+  .report-panel-backdrop {
+    align-items: center;
+  }
+}
+
+.report-panel {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+@media (min-width: 640px) {
+  .report-panel {
+    border-radius: 16px;
+  }
+}
+
+.report-panel-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: #f3f4f6;
+  font-size: 20px;
+  line-height: 1;
+  color: #374151;
+  cursor: pointer;
+}
+
+.report-panel-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.report-panel-meta {
+  margin: 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.report-panel-description {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  color: #374151;
+}
+
+.report-panel-loading,
+.report-panel-error {
+  margin: 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.report-panel-error {
+  color: #b91c1c;
+}
+
+.report-panel-counters {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.report-panel-counter {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 12px;
+}
+
+.report-panel-counter-positive {
+  background: #ecfdf5;
+}
+
+.report-panel-counter-negative {
+  background: #fef2f2;
+}
+
+.report-panel-counter-icon {
+  font-size: 20px;
+}
+
+.report-panel-counter-number {
+  font-size: 26px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.report-panel-counter-label {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* Panel de ayuda: emergencias + acerca de. Reusa .report-panel-backdrop /
+   .report-panel, solo agrega el layout interno de las secciones. */
+.help-panel {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.help-section {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.help-section:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.help-section-title {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.help-section-intro,
+.help-section-body {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #374151;
+}
+
+.emergency-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.emergency-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f9fafb;
+  text-decoration: none;
+  color: inherit;
+}
+
+.emergency-card:hover {
+  background: #f3f4f6;
+}
+
+.emergency-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.emergency-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.emergency-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.emergency-description {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.about-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.about-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.about-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.about-step-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.about-step-body {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6b7280;
+}
+
+.about-disclaimer {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #9ca3af;
+}
+
+/* Tutorial de bienvenida: reusa .report-panel-backdrop / .report-panel con
+   un layout tipo hero centrado, igual que mobile/src/app/welcome.tsx. */
+.tutorial-panel {
+  align-items: center;
+  text-align: center;
+}
+
+.tutorial-hero-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tutorial-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.tutorial-tagline {
+  margin: 0;
+  font-size: 15px;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+.tutorial-features {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.tutorial-feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.tutorial-feature-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fef2f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tutorial-cta {
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px;
+  border: none;
+  border-radius: 10px;
+  background: #dc2626;
+  color: #fff;
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.tutorial-cta:hover {
+  background: #b91c1c;
+}
+
+/* Botón flotante "?" y su menú popover */
+.help-menu-root {
+  position: relative;
+}
+
+.help-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  width: 180px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.help-menu-item {
+  padding: 12px 14px;
+  border: none;
+  background: #fff;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 500;
+  color: #111827;
+  cursor: pointer;
+}
+
+.help-menu-item:hover {
+  background: #f9fafb;
+}
+
+.help-menu-item + .help-menu-item {
+  border-top: 1px solid #f3f4f6;
+}

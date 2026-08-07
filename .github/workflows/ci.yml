@@ -71,6 +71,29 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
 
+  web-checks:
+    name: Web — typecheck, lint y build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: backend/.nvmrc
+
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm run lint
+      # Env de placeholder: el build nunca carga el mapa en CI, solo
+      # verifica que el bundle compila (tree-shake real que tsc solo no atrapa).
+      - run: npm run build
+        env:
+          VITE_API_URL: https://placeholder.invalid
+          VITE_GOOGLE_MAPS_API_KEY: placeholder-ci-key
+
   docker-build:
     name: Backend — build de imagen Docker
     needs: backend-test

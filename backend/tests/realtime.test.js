@@ -25,7 +25,7 @@ let server;
 let baseUrl;
 const clients = [];
 
-function connectClient(auth = { apiKey: API_KEY }) {
+function connectClient(auth = undefined) {
   const socket = ioClient(baseUrl, {
     auth,
     transports: ['websocket'],
@@ -77,15 +77,15 @@ afterAll(async () => {
   await db.closePool();
 });
 
-describe('autenticación del socket', () => {
-  it('rechaza conexiones sin API key válida', async () => {
-    const socket = connectClient({ apiKey: 'incorrecta' });
-    const err = await waitFor(socket, 'connect_error');
-    expect(err.message).toBe('unauthorized');
+describe('conexión del socket (lectura pública)', () => {
+  it('acepta conexiones sin ninguna auth', async () => {
+    const socket = connectClient();
+    await waitFor(socket, 'connect');
+    expect(socket.connected).toBe(true);
   });
 
-  it('acepta conexiones con API key válida', async () => {
-    const socket = connectClient();
+  it('acepta conexiones que igual mandan una API key (compatibilidad con mobile)', async () => {
+    const socket = connectClient({ apiKey: API_KEY });
     await waitFor(socket, 'connect');
     expect(socket.connected).toBe(true);
   });

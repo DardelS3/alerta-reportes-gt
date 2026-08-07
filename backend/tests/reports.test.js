@@ -240,6 +240,16 @@ describe('GET /reports/nearby', () => {
     );
     expect(res.status).toBe(400);
   });
+
+  it('funciona sin X-API-Key (lectura pública para el sitio web)', async () => {
+    const res = await request(app).get('/reports/nearby').query({
+      latitude: PLAZA.latitude,
+      longitude: PLAZA.longitude,
+      radiusMeters: 1000,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+  });
 });
 
 describe('POST /reports/:id/validate', () => {
@@ -469,5 +479,12 @@ describe('GET /reports/:id', () => {
   it('devuelve 404 si el id no es un UUID válido', async () => {
     const res = await authed(request(app).get('/reports/no-es-un-uuid'));
     expect(res.status).toBe(404);
+  });
+
+  it('funciona sin X-API-Key (lectura pública para el sitio web)', async () => {
+    const id = await seedReport({ crime_type: 'asalto' });
+    const res = await request(app).get(`/reports/${id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(id);
   });
 });

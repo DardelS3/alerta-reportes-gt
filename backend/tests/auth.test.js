@@ -54,4 +54,46 @@ describe('Middleware de API key', () => {
 
     expect(res.status).toBe(404);
   });
+
+  it('permite GET /reports/nearby sin X-API-Key (lectura pública para el sitio web)', async () => {
+    process.env.API_KEY = 'secret-test-key';
+    const app = createApp();
+
+    const res = await request(app).get('/reports/nearby').query({
+      latitude: 14.6415,
+      longitude: -90.5133,
+      radiusMeters: 1000,
+    });
+
+    expect(res.status).not.toBe(401);
+  });
+
+  it('permite GET /reports/:id sin X-API-Key (lectura pública para el sitio web)', async () => {
+    process.env.API_KEY = 'secret-test-key';
+    const app = createApp();
+
+    const res = await request(app).get(
+      '/reports/00000000-0000-0000-0000-000000000000'
+    );
+
+    expect(res.status).not.toBe(401);
+  });
+
+  it('sigue rechazando POST /reports sin X-API-Key aunque las lecturas sean públicas', async () => {
+    process.env.API_KEY = 'secret-test-key';
+    const app = createApp();
+
+    const res = await request(app).post('/reports').send({});
+    expect(res.status).toBe(401);
+  });
+
+  it('sigue rechazando POST /reports/:id/validate sin X-API-Key aunque las lecturas sean públicas', async () => {
+    process.env.API_KEY = 'secret-test-key';
+    const app = createApp();
+
+    const res = await request(app)
+      .post('/reports/00000000-0000-0000-0000-000000000000/validate')
+      .send({});
+    expect(res.status).toBe(401);
+  });
 });

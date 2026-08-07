@@ -110,4 +110,7 @@ export interface ValidateReportResponse {
   status: 'validated';
   confirmations?: number;
   falseReports?: number;
+  // Presente solo cuando este voto hizo que el reporte cruzara el umbral de
+  // auto-resolución del backend (ver AUTO_RESOLVE_FALSE_THRESHOLD).
+  reportStatus?: 'false';
 }

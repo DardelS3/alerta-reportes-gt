@@ -7,6 +7,7 @@ import type { NearbyReport } from '../types';
 // backend/src/realtime.js.
 type ServerToClientEvents = {
   'report:created': (report: NearbyReport) => void;
+  'report:resolved': (payload: { id: string }) => void;
 };
 
 type SubscribeAck = { ok: boolean; cells?: number };

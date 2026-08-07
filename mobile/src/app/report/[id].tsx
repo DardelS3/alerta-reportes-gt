@@ -26,6 +26,9 @@ export default function ReportDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [voting, setVoting] = useState(false);
   const [voted, setVoted] = useState<ValidationType | null>(null);
+  // Se marca cuando este voto hizo que el reporte cruzara el umbral de
+  // auto-resolución del backend (ver reportStatus en ValidateReportResponse).
+  const [autoResolved, setAutoResolved] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -57,8 +60,12 @@ export default function ReportDetailScreen() {
         ...report,
         confirmations: result.confirmations ?? report.confirmations,
         falseReports: result.falseReports ?? report.falseReports,
+        status: result.reportStatus ?? report.status,
       });
       setVoted(type);
+      if (result.reportStatus === 'false') {
+        setAutoResolved(true);
+      }
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         setVoted(type);
@@ -114,7 +121,14 @@ export default function ReportDetailScreen() {
           </View>
         </View>
 
-        {voted ? (
+        {autoResolved ? (
+          <View style={[styles.votedBanner, styles.resolvedBanner]}>
+            <Text style={[styles.votedText, styles.resolvedText]}>
+              ✗ La comunidad marcó este reporte como falso y se retiró del
+              mapa
+            </Text>
+          </View>
+        ) : voted ? (
           <View style={styles.votedBanner}>
             <Text style={styles.votedText}>
               {voted === 'confirm'
@@ -201,4 +215,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   votedText: { color: '#374151', fontWeight: '500' },
+  resolvedBanner: { backgroundColor: '#FEF2F2' },
+  resolvedText: { color: '#B91C1C' },
 });

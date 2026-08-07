@@ -11,6 +11,7 @@ import { api, ApiError } from '../../lib/api';
 import { getSocket } from '../../lib/socket';
 import { useOnboarding } from '../../lib/onboarding';
 import { getActiveTypes, toggleType } from '../../lib/map-filters';
+import { MIN_RADIUS_METERS, MAX_RADIUS_METERS } from '../../lib/radius';
 import { MapFilterChips } from '../../components/MapFilterChips';
 import { MapTour, MAP_UI } from '../../components/MapTour';
 import { NewReportAlert } from '../../components/NewReportAlert';
@@ -26,9 +27,11 @@ const GUATEMALA_CITY: Region = {
 
 // ~111 km por grado de latitud. Convertimos el zoom del mapa a radio
 // para pedir reportes proporcionales a lo que el usuario ve en pantalla.
+// Acotado a [MIN_RADIUS_METERS, MAX_RADIUS_METERS] (debe coincidir con la
+// validación del backend en GET /reports/nearby).
 function regionToRadiusMeters(r: Region): number {
   const approx = r.latitudeDelta * 111_000;
-  return Math.min(50_000, Math.max(500, Math.round(approx)));
+  return Math.min(MAX_RADIUS_METERS, Math.max(MIN_RADIUS_METERS, Math.round(approx)));
 }
 
 export default function MapScreen() {
@@ -148,14 +151,23 @@ export default function MapScreen() {
       );
       setAlertReport(report);
     };
+    // El backend retira un reporte del mapa en vivo cuando se auto-resuelve
+    // (ej. demasiados votos de "falso"). Quitamos el pin y, si la alerta
+    // in-app seguía mostrando ese mismo reporte, la cerramos.
+    const onReportResolved = ({ id }: { id: string }) => {
+      setReports((prev) => prev.filter((r) => r.id !== id));
+      setAlertReport((prev) => (prev?.id === id ? null : prev));
+    };
 
     socket.on('connect', onConnect);
     socket.on('report:created', onReportCreated);
+    socket.on('report:resolved', onReportResolved);
     socket.connect();
 
     return () => {
       socket.off('connect', onConnect);
       socket.off('report:created', onReportCreated);
+      socket.off('report:resolved', onReportResolved);
       socket.disconnect();
     };
   }, []);

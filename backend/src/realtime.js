@@ -53,14 +53,9 @@ function initRealtime(httpServer) {
     cors: { origin: '*' },
   });
 
-  io.use((socket, next) => {
-    const apiKey = socket.handshake.auth?.apiKey;
-    if (!process.env.API_KEY || apiKey !== process.env.API_KEY) {
-      return next(new Error('unauthorized'));
-    }
-    next();
-  });
-
+  // Sin auth en el handshake: el socket sólo permite suscribirse a
+  // actualizaciones de lectura (report:created/report:resolved), mismo
+  // mapa público que exponen las rutas GET /reports/*.
   io.on('connection', (socket) => {
     socket.on('region:subscribe', (region, ack) => {
       const cells = cellsForRegion(region);

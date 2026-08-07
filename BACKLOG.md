@@ -4,6 +4,27 @@ Pendientes acumulados durante el desarrollo. Ordenados por urgencia aproximada, 
 
 ## Backend
 
+### Auto-resolución de reportes falsos — ✅ implementado (2026-08-06)
+- `AUTO_RESOLVE_FALSE_THRESHOLD` (default 3): al alcanzar ese número de votos
+  "falso", el reporte pasa a `status='false'` en la misma transacción que
+  registra el voto (`controllers/reports.js`). Deja de aparecer en
+  `/reports/nearby` y de aceptar nuevos votos (404).
+- Se emite `report:resolved` por Socket.io a las salas geohash de su
+  ubicación para que el mapa en vivo quite el pin sin esperar un refetch.
+- Cierra el vector donde un reporte con muchos votos "falso" seguía visible
+  igual que uno legítimo hasta que expiraba por tiempo.
+
+### Rate limiting — ✅ implementado (2026-08-06)
+- `express-rate-limit` por IP en `POST /reports` y `POST /reports/:id/validate`
+  (`src/middleware/rateLimit.js`), configurable con `RATE_LIMIT_*` en `.env`.
+  Defaults generosos a propósito (20 reportes / 60 validaciones por 15 min)
+  por el CGNAT de los carriers móviles en Guatemala — el objetivo es frenar
+  un bot, no bloquear usuarios reales que comparten IP.
+- Limitación conocida: como la API key es estática y `deviceUUID` lo manda el
+  cliente sin verificación server-side, IP es lo único confiable para este
+  control hoy. Cuando se migre a auth por dispositivo (JWT, ver abajo), vale
+  la pena revisar si conviene limitar también por identidad autenticada.
+
 ### Real-time del mapa — ✅ implementado (2026-06-09)
 - Socket.io sobre el mismo servidor HTTP (`src/realtime.js`), auth por API key en el handshake.
 - `POST /reports` emite `report:created` (shape de `GET /reports/nearby`) a salas geohash.

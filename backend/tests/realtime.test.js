@@ -199,6 +199,51 @@ describe('report:created', () => {
   });
 });
 
+describe('report:resolved', () => {
+  const originalThreshold = process.env.AUTO_RESOLVE_FALSE_THRESHOLD;
+
+  afterEach(() => {
+    if (originalThreshold === undefined) {
+      delete process.env.AUTO_RESOLVE_FALSE_THRESHOLD;
+    } else {
+      process.env.AUTO_RESOLVE_FALSE_THRESHOLD = originalThreshold;
+    }
+  });
+
+  it('llega a un cliente suscrito cuando un reporte se auto-resuelve por votos "falso"', async () => {
+    process.env.AUTO_RESOLVE_FALSE_THRESHOLD = '1';
+
+    const socket = connectClient();
+    await waitFor(socket, 'connect');
+    await subscribe(socket, PLAZA_REGION);
+
+    const created = await request(app)
+      .post('/reports')
+      .set('X-API-Key', API_KEY)
+      .send({
+        crimeType: 'asalto',
+        title: 'Asalto sin arma',
+        description: 'Frente a la plaza',
+        latitude: PLAZA.latitude,
+        longitude: PLAZA.longitude,
+        deviceUUID: 'device-rt-resolved',
+      });
+    expect(created.status).toBe(201);
+
+    const resolved = waitFor(socket, 'report:resolved');
+
+    const validated = await request(app)
+      .post(`/reports/${created.body.reportId}/validate`)
+      .set('X-API-Key', API_KEY)
+      .send({ deviceUUID: 'device-rt-voter', validationType: 'false' });
+    expect(validated.status).toBe(200);
+    expect(validated.body.reportStatus).toBe('false');
+
+    const payload = await resolved;
+    expect(payload.id).toBe(created.body.reportId);
+  });
+});
+
 describe('cellsForRegion', () => {
   it('devuelve celdas que cubren la región con tope de 32', () => {
     const cells = cellsForRegion(PLAZA_REGION);

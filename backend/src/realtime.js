@@ -92,10 +92,26 @@ function emitReportCreated(report) {
   io.to(rooms).emit('report:created', report);
 }
 
+// Emite que un reporte se retiró del mapa en vivo (ej. auto-resuelto como
+// falso). Mismo esquema de salas que emitReportCreated.
+function emitReportResolved(report) {
+  if (!io) return;
+  const rooms = PRECISIONS.map((p) =>
+    roomName(geohash.encode(report.latitude, report.longitude, p))
+  );
+  io.to(rooms).emit('report:resolved', { id: report.id });
+}
+
 async function closeRealtime() {
   if (!io) return;
   await io.close();
   io = null;
 }
 
-module.exports = { initRealtime, emitReportCreated, closeRealtime, cellsForRegion };
+module.exports = {
+  initRealtime,
+  emitReportCreated,
+  emitReportResolved,
+  closeRealtime,
+  cellsForRegion,
+};

@@ -60,11 +60,24 @@ Reportes anónimos con geolocalización, validación comunitaria y mapa en vivo 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | POST   | `/reports`              | Crear un reporte |
-| GET    | `/reports/nearby`       | Reportes cercanos por radio |
+| GET    | `/reports/nearby`       | Reportes cercanos por radio (`radiusMeters` entre 1000 y 25000) |
 | POST   | `/reports/:id/validate` | Confirmar o marcar como falso |
 | GET    | `/reports/:id`          | Detalles completos de un reporte |
 
 Todas las rutas (excepto `/health`) requieren el header `X-API-Key`.
+
+`POST /reports` y `POST /reports/:id/validate` tienen rate limiting por IP
+(`src/middleware/rateLimit.js`, configurable con `RATE_LIMIT_*` en `.env`).
+Al superar el límite devuelven `429 { error: 'rate_limited' }`.
+
+## Auto-resolución de reportes falsos
+
+Cuando un reporte acumula `AUTO_RESOLVE_FALSE_THRESHOLD` (default 3) votos de
+"falso", `status` pasa a `'false'` automáticamente dentro de la misma
+transacción que registra el voto: deja de aparecer en `/reports/nearby`,
+deja de aceptar nuevos votos (404) y se emite `report:resolved` por
+Socket.io a las salas geohash de su ubicación para que el mapa en vivo
+quite el pin sin esperar a un refetch.
 
 ## Real-time (Socket.io)
 
@@ -78,6 +91,7 @@ const socket = io(API_URL, { auth: { apiKey: API_KEY } });
 |--------|-----------|---------|
 | `region:subscribe` | cliente → servidor | `{ latitude, longitude, latitudeDelta, longitudeDelta }` + ack `{ ok, cells }` |
 | `report:created`   | servidor → cliente | Mismo shape que un item de `GET /reports/nearby` |
+| `report:resolved`  | servidor → cliente | `{ id }` — el reporte se auto-resolvió (ver abajo) y debe quitarse del mapa |
 
 Cada cliente se une a las salas geohash que cubren su viewport (precisión
 adaptativa 3–6, máx. 32 celdas). Un reporte nuevo se emite a las salas de su

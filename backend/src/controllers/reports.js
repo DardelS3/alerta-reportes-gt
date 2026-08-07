@@ -1,8 +1,21 @@
 const db = require('../db/pool');
 const realtime = require('../realtime');
+const { MIN_RADIUS_METERS, MAX_RADIUS_METERS } = require('../config/radius');
 
 const CRIME_TYPES = ['asalto', 'robo_vehiculo', 'robo_moto', 'extorsion'];
 const VALIDATION_TYPES = ['confirm', 'false'];
+
+// Votos "falso" necesarios para que un reporte se saque solo del mapa en vivo
+// (validación comunitaria cerrando el loop). Configurable por env para poder
+// ajustar sin deploy de código; se lee en cada request para que sea testeable
+// sin reiniciar el proceso.
+const DEFAULT_FALSE_REPORT_THRESHOLD = 3;
+function falseReportThreshold() {
+  const parsed = Number(process.env.AUTO_RESOLVE_FALSE_THRESHOLD);
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : DEFAULT_FALSE_REPORT_THRESHOLD;
+}
 
 // Horas de vigencia en la capa "en vivo" por tipo de delito.
 // extorsion = null significa persistente (no expira por tiempo).
@@ -128,8 +141,14 @@ async function getNearbyReports(req, res, next) {
     if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
       errors.push('longitude requerida (-180 a 180)');
     }
-    if (!Number.isFinite(radiusMeters) || radiusMeters <= 0 || radiusMeters > 50_000) {
-      errors.push('radiusMeters requerido (>0 y <=50000)');
+    if (
+      !Number.isFinite(radiusMeters) ||
+      radiusMeters < MIN_RADIUS_METERS ||
+      radiusMeters > MAX_RADIUS_METERS
+    ) {
+      errors.push(
+        `radiusMeters requerido (entre ${MIN_RADIUS_METERS} y ${MAX_RADIUS_METERS})`
+      );
     }
     if (errors.length > 0) {
       return res.status(400).json({ error: 'validation_failed', details: errors });
@@ -250,10 +269,27 @@ async function validateReport(req, res, next) {
       }
 
       const updated = await client.query(
-        `UPDATE reports SET ${column} = ${column} + 1 WHERE id = $1 RETURNING ${column}`,
+        `UPDATE reports SET ${column} = ${column} + 1 WHERE id = $1 RETURNING ${column}, latitude, longitude`,
         [id]
       );
-      return { kind: 'ok', count: updated.rows[0][column] };
+      const count = updated.rows[0][column];
+
+      // Cierra el loop de validación comunitaria: si un reporte acumula
+      // suficientes votos de "falso", se retira solo del mapa en vivo en
+      // lugar de esperar a que expire por tiempo.
+      let autoResolved = false;
+      if (validationType === 'false' && count >= falseReportThreshold()) {
+        await client.query(`UPDATE reports SET status = 'false' WHERE id = $1`, [id]);
+        autoResolved = true;
+      }
+
+      return {
+        kind: 'ok',
+        count,
+        autoResolved,
+        latitude: Number(updated.rows[0].latitude),
+        longitude: Number(updated.rows[0].longitude),
+      };
     });
 
     if (outcome.kind === 'not_found') {
@@ -263,8 +299,20 @@ async function validateReport(req, res, next) {
       return res.status(409).json({ error: 'already_voted' });
     }
 
+    if (outcome.autoResolved) {
+      realtime.emitReportResolved({
+        id,
+        latitude: outcome.latitude,
+        longitude: outcome.longitude,
+      });
+    }
+
     const responseKey = validationType === 'confirm' ? 'confirmations' : 'falseReports';
-    res.json({ status: 'validated', [responseKey]: outcome.count });
+    res.json({
+      status: 'validated',
+      [responseKey]: outcome.count,
+      ...(outcome.autoResolved ? { reportStatus: 'false' } : {}),
+    });
   } catch (err) {
     if (err.code === '22P02') {
       return res.status(404).json({ error: 'report_not_found' });
@@ -281,4 +329,5 @@ module.exports = {
   // exportados para tests
   CRIME_TYPES,
   EXPIRATION_HOURS,
+  falseReportThreshold,
 };

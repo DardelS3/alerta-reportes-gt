@@ -163,7 +163,7 @@ describe('GET /reports/nearby', () => {
       request(app).get('/reports/nearby').query({
         latitude: PLAZA.latitude,
         longitude: PLAZA.longitude,
-        radiusMeters: 500,
+        radiusMeters: 1000,
       })
     );
     expect(res.status).toBe(200);
@@ -177,7 +177,7 @@ describe('GET /reports/nearby', () => {
       request(app).get('/reports/nearby').query({
         latitude: PLAZA.latitude,
         longitude: PLAZA.longitude,
-        radiusMeters: 500,
+        radiusMeters: 1000,
       })
     );
     const deviceUuids = res.body.map((r) => r.id);
@@ -189,7 +189,7 @@ describe('GET /reports/nearby', () => {
       request(app).get('/reports/nearby').query({
         latitude: PLAZA.latitude,
         longitude: PLAZA.longitude,
-        radiusMeters: 500,
+        radiusMeters: 1000,
       })
     );
     const sample = res.body[0];
@@ -214,6 +214,28 @@ describe('GET /reports/nearby', () => {
         latitude: PLAZA.latitude,
         longitude: PLAZA.longitude,
         radiusMeters: 0,
+      })
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('rechaza con 400 si radiusMeters está por debajo del mínimo (1000)', async () => {
+    const res = await authed(
+      request(app).get('/reports/nearby').query({
+        latitude: PLAZA.latitude,
+        longitude: PLAZA.longitude,
+        radiusMeters: 999,
+      })
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it('rechaza con 400 si radiusMeters está por encima del máximo (25000)', async () => {
+    const res = await authed(
+      request(app).get('/reports/nearby').query({
+        latitude: PLAZA.latitude,
+        longitude: PLAZA.longitude,
+        radiusMeters: 25001,
       })
     );
     expect(res.status).toBe(400);
@@ -320,6 +342,98 @@ describe('POST /reports/:id/validate', () => {
         .send({ deviceUUID: DEVICE_B, validationType: 'maybe' })
     );
     expect(res.status).toBe(400);
+  });
+
+  describe('auto-resolución por votos "falso"', () => {
+    const originalThreshold = process.env.AUTO_RESOLVE_FALSE_THRESHOLD;
+
+    afterEach(() => {
+      if (originalThreshold === undefined) {
+        delete process.env.AUTO_RESOLVE_FALSE_THRESHOLD;
+      } else {
+        process.env.AUTO_RESOLVE_FALSE_THRESHOLD = originalThreshold;
+      }
+    });
+
+    it('no resuelve el reporte con votos "falso" por debajo del umbral (default 3)', async () => {
+      delete process.env.AUTO_RESOLVE_FALSE_THRESHOLD;
+      await authed(
+        request(app)
+          .post(`/reports/${reportId}/validate`)
+          .send({ deviceUUID: DEVICE_A, validationType: 'false' })
+      );
+      const res = await authed(
+        request(app)
+          .post(`/reports/${reportId}/validate`)
+          .send({ deviceUUID: DEVICE_B, validationType: 'false' })
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.reportStatus).toBeUndefined();
+
+      const row = await db.query('SELECT status FROM reports WHERE id = $1', [
+        reportId,
+      ]);
+      expect(row.rows[0].status).toBe('active');
+    });
+
+    it('resuelve el reporte a status=false al alcanzar el umbral configurado', async () => {
+      process.env.AUTO_RESOLVE_FALSE_THRESHOLD = '2';
+      await authed(
+        request(app)
+          .post(`/reports/${reportId}/validate`)
+          .send({ deviceUUID: DEVICE_A, validationType: 'false' })
+      );
+      const res = await authed(
+        request(app)
+          .post(`/reports/${reportId}/validate`)
+          .send({ deviceUUID: DEVICE_B, validationType: 'false' })
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body.falseReports).toBe(2);
+      expect(res.body.reportStatus).toBe('false');
+
+      const row = await db.query('SELECT status FROM reports WHERE id = $1', [
+        reportId,
+      ]);
+      expect(row.rows[0].status).toBe('false');
+    });
+
+    it('un reporte auto-resuelto deja de aceptar nuevos votos (404)', async () => {
+      process.env.AUTO_RESOLVE_FALSE_THRESHOLD = '1';
+      const first = await authed(
+        request(app)
+          .post(`/reports/${reportId}/validate`)
+          .send({ deviceUUID: DEVICE_A, validationType: 'false' })
+      );
+      expect(first.body.reportStatus).toBe('false');
+
+      const second = await authed(
+        request(app)
+          .post(`/reports/${reportId}/validate`)
+          .send({ deviceUUID: DEVICE_B, validationType: 'confirm' })
+      );
+      expect(second.status).toBe(404);
+    });
+
+    it('un reporte auto-resuelto ya no aparece en /reports/nearby', async () => {
+      process.env.AUTO_RESOLVE_FALSE_THRESHOLD = '1';
+      await authed(
+        request(app)
+          .post(`/reports/${reportId}/validate`)
+          .send({ deviceUUID: DEVICE_A, validationType: 'false' })
+      );
+
+      const res = await authed(
+        request(app).get('/reports/nearby').query({
+          latitude: PLAZA.latitude,
+          longitude: PLAZA.longitude,
+          radiusMeters: 1000,
+        })
+      );
+      expect(res.body.find((r) => r.id === reportId)).toBeUndefined();
+    });
   });
 });
 

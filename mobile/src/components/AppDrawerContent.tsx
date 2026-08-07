@@ -20,6 +20,7 @@ const ENTRIES: DrawerEntry[] = [
   { routeName: 'index', label: 'Mapa', icon: 'map-outline' },
   { routeName: 'reports', label: 'Mis reportes', icon: 'clipboard-list-outline' },
   { routeName: 'emergencias', label: 'Emergencias', icon: 'phone-alert' },
+  { routeName: 'acerca', label: 'Acerca de', icon: 'information-outline' },
 ];
 
 const ACTIVE_BG = '#FEF2F2';
